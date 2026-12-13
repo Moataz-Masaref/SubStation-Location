@@ -34,6 +34,8 @@ h1{font-size:30px;font-weight:700;margin:0}
 .panel{background:var(--panel);border-radius:16px;padding:16px;margin-bottom:14px}
 #q{width:100%;flex:none}
 .mapb.off{opacity:.45}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:60;background:#1c1c1e;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#toast a{color:#64d2ff;font-weight:700;white-space:nowrap;text-decoration:none}
 .row{display:flex;gap:8px}
 input{flex:1;min-width:0;font:inherit;font-size:24px;height:54px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);text-align:center;direction:ltr;-webkit-appearance:none;appearance:none}
 input:focus{outline:2px solid var(--accent);border-color:transparent}
@@ -114,7 +116,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v8</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v9</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -768,6 +770,35 @@ $('nvLayer').addEventListener('click',function(){
 });
 $('nvList').addEventListener('click',function(e){var li=e.target.closest('li');if(li)selNear(li.getAttribute('data-k'),true)});
 $('nsMore').addEventListener('click',function(){var k=NV.sel;closeNear();$('q').value=k;render();window.scrollTo(0,0)});
+
+// ===== فتح الخرائط بسرعة: التطبيق على طول بدل ما يعدي على المتصفح =====
+var ANDROID=/Android/i.test(navigator.userAgent);
+var NAV=function(u){location.href=u};
+function toast(text,link,label){
+  var t=$('toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}
+  t.innerHTML='';var s=document.createElement('span');s.textContent=text;t.appendChild(s);
+  if(link){var a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label;a.setAttribute('data-plain','1');a.onclick=function(){t.hidden=true};t.appendChild(a)}
+  t.hidden=false;clearTimeout(t._h);t._h=setTimeout(function(){t.hidden=true},6000);
+}
+function openGoogle(la,lo){
+  var web='https://www.google.com/maps/search/?api=1&query='+la+','+lo;
+  if(ANDROID){NAV('intent://maps.google.com/maps?q='+la+','+lo+'#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url='+encodeURIComponent(web)+';end');return}
+  if(IOS){
+    var left=false,h=function(){if(document.hidden)left=true};
+    document.addEventListener('visibilitychange',h);
+    NAV('comgooglemaps://?q='+la+','+lo+'&center='+la+','+lo+'&zoom=17');
+    setTimeout(function(){document.removeEventListener('visibilitychange',h);if(!left&&!document.hidden)toast('تطبيق خرائط جوجل مش متثبت على الموبايل.',web,'افتحها من المتصفح')},1500);
+    return;
+  }
+  window.open(web,'_blank','noopener');
+}
+document.addEventListener('click',function(e){
+  if(e.defaultPrevented)return;
+  var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.getAttribute('data-plain'))return;
+  var h=a.getAttribute('href'),m;
+  if((m=/google\.com\/maps\/search\/\?api=1&query=(-?[\d.]+),(-?[\d.]+)/.exec(h))){e.preventDefault();openGoogle(m[1],m[2])}
+  else if(IOS&&(m=/^https:\/\/maps\.apple\.com\/\?(.*)$/.exec(h))){e.preventDefault();NAV('maps://?'+m[1])}
+});
 
 // ===== الأحداث =====
 $('q').addEventListener('input',render);
