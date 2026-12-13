@@ -32,7 +32,8 @@ h1{font-size:30px;font-weight:700;margin:0}
 #sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
 #sync.ok i{background:var(--ok)}#sync.wait i{background:var(--warn)}#sync.off i{background:var(--err)}
 .panel{background:var(--panel);border-radius:16px;padding:16px;margin-bottom:14px}
-#searchPanel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+#q{width:100%;flex:none}
+.mapb.off{opacity:.45}
 .row{display:flex;gap:8px}
 input{flex:1;min-width:0;font:inherit;font-size:24px;height:54px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);text-align:center;direction:ltr;-webkit-appearance:none;appearance:none}
 input:focus{outline:2px solid var(--accent);border-color:transparent}
@@ -41,7 +42,6 @@ input[readonly]{opacity:.65}
 .btn.alt{background:var(--chip);color:var(--ink)}
 .btn.small{min-height:40px;font-size:15px;width:auto}
 .btn:disabled{opacity:.5}
-#goBtn{width:auto}
 .msg{margin:12px 4px 0}
 .msg:empty{display:none}
 .msg.err{color:var(--err)}.msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}
@@ -114,14 +114,15 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v6</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v7</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
 <div class="panel" id="searchPanel">
-<div class="row">
 <input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="رقم المحطة" aria-label="رقم المحطة" autocomplete="off">
-<button type="button" class="btn" id="goBtn">بحث</button>
+<div class="two" style="margin-top:10px">
+<a class="btn mapb off" id="gBtn" href="#" target="_blank" rel="noopener noreferrer">🗺 خرائط جوجل</a>
+<a class="btn alt mapb off" id="aBtn" href="#" target="_blank" rel="noopener noreferrer">🍎 خرائط آبل</a>
 </div>
 <div id="sugg"></div>
 <div id="msg" class="msg" role="status"></div>
@@ -133,11 +134,9 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <div class="panel" id="card" hidden>
 <p class="big" id="rNum"></p>
 <p class="code" id="rCode"></p>
-<a class="btn" style="margin-bottom:12px" id="aMain" href="#" target="_blank" rel="noopener noreferrer"></a>
 <div class="coords"><div><small>خط العرض</small><span id="rLat"></span></div><div style="text-align:left"><small>خط الطول</small><span id="rLng"></span></div></div>
 <p class="meta" id="rMeta"></p>
 <div class="stack">
-<a class="btn alt" id="aOther" href="#" target="_blank" rel="noopener noreferrer"></a>
 <div class="two">
 <button type="button" class="btn alt" id="copy">نسخ الإحداثيات</button>
 <button type="button" class="btn alt" id="editBtn">تعديل الإحداثيات</button>
@@ -269,8 +268,7 @@ function showCard(k,r){
   $('rNum').textContent=k;$('rCode').textContent=r.code;$('rLat').textContent=r.lat;$('rLng').textContent=r.lng;
   var apple='https://maps.apple.com/?ll='+r.lat+','+r.lng+'&q='+encodeURIComponent('محطة '+k);
   var google='https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lng;
-  $('aMain').href=IOS?apple:google;$('aMain').textContent=IOS?'فتح في خرائط آبل':'فتح في خرائط جوجل';
-  $('aOther').href=IOS?google:apple;$('aOther').textContent=IOS?'فتح في خرائط جوجل':'فتح في خرائط آبل';
+  $('gBtn').href=google;$('aBtn').href=apple;$('gBtn').classList.remove('off');$('aBtn').classList.remove('off');
   var m='';
   if(r.pending)m='⏳ تعديلك اتحفظ على الجهاز، وهيترفع للكل أول ما النت يرجع.';
   else if(r.by||r.t)m=(r.added?'أضافها':'آخر تعديل')+(r.by?': '+r.by:'')+(r.t?' — '+ago(r.t):'');
@@ -279,11 +277,11 @@ function showCard(k,r){
 }
 function render(){
   var v=norm($('q').value),sg=$('sugg');
-  setMsg($('msg'),'');sg.innerHTML='';$('card').hidden=true;$('notFound').hidden=true;current=null;currentKey=null;
+  setMsg($('msg'),'');sg.innerHTML='';$('card').hidden=true;$('notFound').hidden=true;current=null;currentKey=null;['gBtn','aBtn'].forEach(function(id){$(id).classList.add('off');$(id).href='#'});
   if(!v)return;
   var r=get(v);
   if(r)showCard(v,r);
-  var m=allKeys().filter(function(k){return k.indexOf(v)===0&&k!==v}).slice(0,document.activeElement===$('q')?4:8);
+  var m=allKeys().filter(function(k){return k.indexOf(v)===0&&k!==v}).slice(0,8);
   m.forEach(function(k){var b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=function(){$('q').value=k;render()};sg.appendChild(b)});
   if(!r){
     if(NOCOORD.indexOf(Number(v))>-1)setMsg($('msg'),'المحطة '+v+' موجودة بس من غير إحداثيات. لو عارف مكانها ضيفها.','warn');
@@ -772,20 +770,13 @@ $('nvList').addEventListener('click',function(e){var li=e.target.closest('li');i
 $('nsMore').addEventListener('click',function(){var k=NV.sel;closeNear();$('q').value=k;render();window.scrollTo(0,0)});
 
 // ===== الأحداث =====
-$('q').addEventListener('input',function(){render();revealCard()});
-// لما الكيبورد تفتح: خانة البحث وزرارها يفضلوا فوق، والنتيجة تطلع قدامك
-function kbH(){return window.visualViewport?window.visualViewport.height:window.innerHeight}
-function revealCard(){
-  if(document.activeElement!==$('q')||$('card').hidden)return;
-  setTimeout(function(){
-    var top=$('searchPanel').getBoundingClientRect().bottom+10,r=$('card').getBoundingClientRect();
-    if(r.top<top-2){window.scrollTo(0,0);top=$('searchPanel').getBoundingClientRect().bottom+10;r=$('card').getBoundingClientRect()}
-    if(r.bottom>kbH()-8&&r.top>top)window.scrollBy({top:Math.min(r.bottom-kbH()+16,r.top-top),behavior:'smooth'});
-  },60);
-}
-$('q').addEventListener('focus',function(){window.scrollTo(0,0);setTimeout(revealCard,350)});
-if(window.visualViewport)window.visualViewport.addEventListener('resize',revealCard);
-$('goBtn').addEventListener('click',function(){var v=norm($('q').value);$('q').value=v;render();if(!v)setMsg($('msg'),'اكتب رقم المحطة الأول.','err')});
+$('q').addEventListener('input',render);
+// زرارين جوجل وآبل تحت الخانة: بيفتحوا المحطة على طول
+['gBtn','aBtn'].forEach(function(id){$(id).addEventListener('click',function(e){
+  var v=norm($('q').value);
+  if(!current){e.preventDefault();if(v)$('q').value=v;render();if(!v)setMsg($('msg'),'اكتب رقم المحطة الأول.','err');else if(!current&&!$('msg').textContent)setMsg($('msg'),'اختار رقم المحطة من الاقتراحات.','err');return}
+  $('q').blur();
+})});
 $('q').addEventListener('keydown',function(e){if(e.key==='Enter'||e.keyCode===13){e.preventDefault();$('q').blur();render()}});
 $('copy').addEventListener('click',function(){
   if(!current)return;var b=this;
