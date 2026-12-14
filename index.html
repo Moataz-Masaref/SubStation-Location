@@ -116,7 +116,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v10</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v11</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -150,8 +150,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <h2 id="fTitle">إضافة محطة جديدة</h2>
 <label>رقم المحطة<input id="fN" type="text" inputmode="numeric" placeholder="800001" autocomplete="off"></label>
 <button type="button" class="btn alt" id="here" style="margin-bottom:12px">📍 استخدم موقعي الحالي</button>
-<label>خط العرض<input id="fLat" type="text" inputmode="decimal" placeholder="24.1533746" autocomplete="off"></label>
-<label>خط الطول<input id="fLng" type="text" inputmode="decimal" placeholder="47.3021256" autocomplete="off"></label>
+<label>الإحداثيات (العرض, الطول)<input id="fLL" type="text" placeholder="24.165796, 47.228382" autocomplete="off" style="direction:ltr;text-align:left"></label>
 <label>اسمك<input id="fBy" type="text" placeholder="مثلاً: أحمد" autocomplete="name" style="direction:rtl;text-align:right"></label>
 <div class="stack">
 <button type="button" class="btn" id="saveBtn">حفظ</button>
@@ -240,6 +239,7 @@ QUEUE=load(K_QUEUE,[])||[];
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function digits(s){return String(s).replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(c){return c.charCodeAt(0)-1776})}
 function norm(s){var m=/KKS\D*0*(\d+)/i.exec(digits(s));if(m)return m[1];return digits(s).replace(/\D/g,'').replace(/^0+/,'')}
+function parseLL(s){var m=digits(s||'').replace(/٫/g,'.').match(/-?\d+(?:\.\d+)?/g);return m&&m.length===2?[parseFloat(m[0]),parseFloat(m[1])]:null}
 function num(s){s=digits(s).replace(/[،٫,]/g,'.').replace(/\s/g,'');return /^-?\d+(\.\d+)?$/.test(s)?parseFloat(s):null}
 function f7(x){return Number(x).toFixed(7)}
 function codeOf(k){return DATA[k]?DATA[k][2]:'4100-KKS-'+('000000'+k).slice(-6)}
@@ -299,7 +299,7 @@ function openForm(md,k,noScroll){
   $('fTitle').textContent=md==='edit'?'تعديل إحداثيات محطة '+k:'إضافة محطة جديدة';
   $('fN').value=k||'';$('fN').readOnly=md==='edit';
   var r=md==='edit'&&get(k);
-  $('fLat').value=r?r.lat:'';$('fLng').value=r?r.lng:'';
+  $('fLL').value=r?r.lat+', '+r.lng:'';
   $('saveBtn').textContent=md==='edit'?'حفظ التعديل':'حفظ المحطة';
   $('cancelBtn').hidden=md!=='edit';
   if(!noScroll)$('formPanel').scrollIntoView({behavior:'smooth',block:'start'});
@@ -307,9 +307,9 @@ function openForm(md,k,noScroll){
 function resetForm(){openForm('add','');window.scrollTo({top:0,behavior:'smooth'})}
 
 function doSave(){
-  var k=norm($('fN').value),la=num($('fLat').value),lo=num($('fLng').value),by=$('fBy').value.trim(),fm=$('fMsg'),note='';
+  var ll=parseLL($('fLL').value),k=norm($('fN').value),la=ll?ll[0]:null,lo=ll?ll[1]:null,by=$('fBy').value.trim(),fm=$('fMsg'),note='';
   if(!k){setMsg(fm,'اكتب رقم المحطة.','err');return}
-  if(la===null||lo===null){setMsg(fm,'الإحداثيات لازم تكون أرقام، مثلاً 24.1533746 و 47.3021256.','err');return}
+  if(la===null||lo===null){setMsg(fm,'اكتب الإحداثيات في خانة واحدة بالشكل ده: 24.165796, 47.228382','err');return}
   if(la>34&&la<56&&lo>16&&lo<33){var t=la;la=lo;lo=t;note=' (اتعكس العرض والطول تلقائيًا)'}
   if(la<16||la>33||lo<34||lo>56){setMsg(fm,'الإحداثيات دي برا السعودية، راجعها.','err');return}
   if(!by){setMsg(fm,'اكتب اسمك عشان الكل يعرف مين عدّل.','err');$('fBy').focus();return}
@@ -335,7 +335,7 @@ function useHere(){
   if(!navigator.geolocation){setMsg(fm,'الجهاز مش بيدعم تحديد الموقع.','err');return}
   b.disabled=true;b.textContent='بحدد موقعك...';
   navigator.geolocation.getCurrentPosition(function(p){
-    $('fLat').value=f7(p.coords.latitude);$('fLng').value=f7(p.coords.longitude);pending=null;
+    $('fLL').value=f7(p.coords.latitude)+', '+f7(p.coords.longitude);pending=null;
     b.disabled=false;b.textContent='📍 استخدم موقعي الحالي';
     var a=Math.round(p.coords.accuracy);
     setMsg(fm,'دقة الموقع حوالي '+a+' متر.'+(a>30?' لو تقدر تقرّب من المحطة أو تستنى شوية تكون أدق.':''),a>30?'warn':'ok');
@@ -819,7 +819,7 @@ $('addThis').addEventListener('click',function(){openForm('add',norm($('q').valu
 $('cancelBtn').addEventListener('click',resetForm);
 $('saveBtn').addEventListener('click',doSave);
 $('here').addEventListener('click',useHere);
-['fN','fLat','fLng'].forEach(function(id){
+['fN','fLL'].forEach(function(id){
   $(id).addEventListener('input',function(){pending=null});
   $(id).addEventListener('keydown',function(e){if(e.key==='Enter'||e.keyCode===13){e.preventDefault();doSave()}});
 });
