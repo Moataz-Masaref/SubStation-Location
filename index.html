@@ -116,7 +116,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v11</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v12</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -330,19 +330,41 @@ function doSave(){
   updateSync();push();
 }
 
+var HERE=null;
 function useHere(){
-  var b=$('here'),fm=$('fMsg');
+  var b=$('here'),fm=$('fMsg'),LBL='📍 استخدم موقعي الحالي';
   if(!navigator.geolocation){setMsg(fm,'الجهاز مش بيدعم تحديد الموقع.','err');return}
-  b.disabled=true;b.textContent='بحدد موقعك...';
-  navigator.geolocation.getCurrentPosition(function(p){
-    $('fLL').value=f7(p.coords.latitude)+', '+f7(p.coords.longitude);pending=null;
-    b.disabled=false;b.textContent='📍 استخدم موقعي الحالي';
-    var a=Math.round(p.coords.accuracy);
-    setMsg(fm,'دقة الموقع حوالي '+a+' متر.'+(a>30?' لو تقدر تقرّب من المحطة أو تستنى شوية تكون أدق.':''),a>30?'warn':'ok');
+  if(HERE){HERE.finish();return}
+  var st={best:null,pts:[],t0:Date.now(),wid:null,tm:null};
+  function fin(){
+    if(st.wid!=null)navigator.geolocation.clearWatch(st.wid);clearTimeout(st.tm);HERE=null;
+    b.disabled=false;b.textContent=LBL;
+    if(!st.best){setMsg(fm,'معرفتش أحدد موقعك، جرّب تاني في مكان مفتوح.','err');return}
+    var a=Math.round(st.best.acc);pending=null;
+    setMsg(fm,'✓ دقة الموقع حوالي '+a+' متر.'+(a>15?' لو تقدر تقرّب من المحطة أو تجرّب في مكان مفتوح تكون أدق.':''),a>15?'warn':'ok');
+  }
+  function put(){
+    // متوسط موزون للقراءات القريبة من أحسن دقة
+    var lim=Math.max(st.best.acc*1.5,st.best.acc+3),sw=0,sl=0,sg=0;
+    st.pts.forEach(function(q){if(q.acc<=lim){var w=1/(q.acc*q.acc);sw+=w;sl+=q.lat*w;sg+=q.lng*w}});
+    $('fLL').value=f7(sl/sw)+', '+f7(sg/sw);
+  }
+  HERE={finish:fin};
+  b.textContent='بحدد موقعك... (دوس تاني للإيقاف)';
+  setMsg(fm,'خلّي الموبايل ثابت ثواني لحد ما الدقة تتحسّن...','warn');
+  st.wid=navigator.geolocation.watchPosition(function(p){
+    var q={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||999};
+    st.pts.push(q);if(st.pts.length>40)st.pts.shift();
+    if(!st.best||q.acc<st.best.acc)st.best=q;
+    put();
+    var a=Math.round(st.best.acc);
+    b.textContent='الدقة '+a+' م... (دوس للإيقاف)';
+    var el=(Date.now()-st.t0)/1000;
+    if(a<=5&&st.pts.length>=3||a<=10&&el>=8||el>=25)fin();
   },function(e){
-    b.disabled=false;b.textContent='📍 استخدم موقعي الحالي';
-    setMsg(fm,e.code===1?'لازم تسمح للتطبيق باستخدام الموقع من إعدادات المتصفح.':'معرفتش أحدد موقعك، جرّب تاني في مكان مفتوح.','err');
-  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+    if(e.code===1){if(st.wid!=null)navigator.geolocation.clearWatch(st.wid);clearTimeout(st.tm);HERE=null;b.disabled=false;b.textContent=LBL;setMsg(fm,'لازم تسمح للتطبيق باستخدام الموقع من إعدادات المتصفح.','err');}
+  },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+  st.tm=setTimeout(fin,30000);
 }
 
 // ===== المزامنة مع السيرفر =====
@@ -754,7 +776,7 @@ function openNear(){
     if(moved||!NV.near)findNear();else sched();
   },function(e){
     $('nvInfo').textContent=e.code===1?'لازم تسمح للتطبيق باستخدام الموقع من إعدادات المتصفح أو الموبايل.':'معرفتش أحدد موقعك. جرّب في مكان مفتوح.';
-  },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 }
 function closeNear(){
   if(NV.watch!=null){navigator.geolocation.clearWatch(NV.watch);NV.watch=null}
