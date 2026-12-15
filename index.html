@@ -54,6 +54,7 @@ input[readonly]{opacity:.65}
 .code{color:var(--muted);direction:ltr;text-align:right;margin:0 0 12px;font-size:15px}
 .coords{display:flex;justify-content:space-between;gap:8px;background:var(--bg);border-radius:12px;padding:10px 14px;margin-bottom:12px;direction:ltr;font-variant-numeric:tabular-nums;font-size:17px}
 .coords small{display:block;color:var(--muted);font-size:12px}
+.dist{direction:rtl;text-align:right;margin:-6px 0 12px;font-size:16px;font-weight:600;color:#007aff}
 .meta{font-size:13px;color:var(--muted);margin:0 2px 12px}
 .meta:empty{display:none}
 .stack{display:grid;gap:10px}
@@ -121,7 +122,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v13</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v14</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -141,6 +142,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <div class="panel" id="card" hidden>
 <p class="big" id="rNum"></p>
 <p class="code" id="rCode"></p>
+<p class="dist" id="rDist" hidden></p>
 <div class="coords"><div><small>خط العرض</small><span id="rLat"></span></div><div style="text-align:left"><small>خط الطول</small><span id="rLng"></span></div></div>
 <p class="meta" id="rMeta"></p>
 <div class="stack">
@@ -291,6 +293,24 @@ function showCard(k,r){
   else if(r.by||r.t)m=(r.added?'أضافها':'آخر تعديل')+(r.by?': '+r.by:'')+(r.t?' — '+ago(r.t):'');
   $('rMeta').textContent=m;
   $('card').hidden=false;
+  showDist();locate();
+}
+// ===== المسافة بيني وبين المحطة =====
+var MYPOS=null,LOCATING=false,NOLOC=false;
+function setMyPos(lat,lng,acc){MYPOS={lat:lat,lng:lng,acc:acc||0,t:Date.now()};showDist()}
+function showDist(){
+  var el=$('rDist');
+  if(!current||!MYPOS){el.hidden=true;return}
+  var d=km(MYPOS.lat,MYPOS.lng,+current.lat,+current.lng)*1000;
+  el.textContent=d<50?'📍 انت جنب المحطة':'📍 على بعد '+fmtD(d)+' منك'+(d>=1000?' (خط مستقيم)':'')+(MYPOS.acc>100?' تقريبًا':'');
+  el.hidden=false;
+}
+function locate(){
+  if(NOLOC||LOCATING||!navigator.geolocation)return;
+  if(MYPOS&&Date.now()-MYPOS.t<30000)return;
+  LOCATING=true;
+  navigator.geolocation.getCurrentPosition(function(p){LOCATING=false;setMyPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},
+    function(e){LOCATING=false;if(e.code===1)NOLOC=true},{enableHighAccuracy:true,maximumAge:30000,timeout:15000});
 }
 function render(){
   var v=norm($('q').value),sg=$('sugg');
@@ -370,6 +390,7 @@ function useHere(){
     var q={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||999};
     st.pts.push(q);if(st.pts.length>40)st.pts.shift();
     if(!st.best||q.acc<st.best.acc)st.best=q;
+    setMyPos(q.lat,q.lng,q.acc);
     put();
     var a=Math.round(st.best.acc);
     b.textContent='الدقة '+a+' م... (دوس للإيقاف)';
@@ -793,7 +814,7 @@ function openNear(){
   if(!navigator.geolocation){$('nvInfo').textContent='الجهاز مش بيدعم تحديد الموقع.';return}
   NV.watch=navigator.geolocation.watchPosition(function(p){
     var moved=!NV.me||km(NV.me[0],NV.me[1],p.coords.latitude,p.coords.longitude)>0.015;
-    NV.me=[p.coords.latitude,p.coords.longitude];NV.acc=p.coords.accuracy;
+    NV.me=[p.coords.latitude,p.coords.longitude];NV.acc=p.coords.accuracy;setMyPos(NV.me[0],NV.me[1],NV.acc);
     if(NV.first){NV.first=false;NV.lat=NV.me[0];NV.lng=NV.me[1];fitRadius()}
     if(moved||!NV.near)findNear();else sched();
   },function(e){
