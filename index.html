@@ -122,7 +122,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v14</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v15</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -298,12 +298,27 @@ function showCard(k,r){
 // ===== المسافة بيني وبين المحطة =====
 var MYPOS=null,LOCATING=false,NOLOC=false;
 function setMyPos(lat,lng,acc){MYPOS={lat:lat,lng:lng,acc:acc||0,t:Date.now()};showDist()}
+var ROUTES={},ROUTING=null;
+function dq(n){return n===1?'دقيقة':n===2?'دقيقتين':n<=10?n+' دقايق':n+' دقيقة'}
+function fmtT(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return dq(m);var h=Math.floor(m/60),r=m%60;return (h===1?'ساعة':h===2?'ساعتين':h+' ساعات')+(r?' و'+dq(r):'')}
 function showDist(){
   var el=$('rDist');
   if(!current||!MYPOS){el.hidden=true;return}
-  var d=km(MYPOS.lat,MYPOS.lng,+current.lat,+current.lng)*1000;
-  el.textContent=d<50?'📍 انت جنب المحطة':'📍 على بعد '+fmtD(d)+' منك'+(d>=1000?' (خط مستقيم)':'')+(MYPOS.acc>100?' تقريبًا':'');
+  var la=+current.lat,lo=+current.lng,d=km(MYPOS.lat,MYPOS.lng,la,lo)*1000,approx=MYPOS.acc>100?' تقريبًا':'';
   el.hidden=false;
+  if(d<50){el.textContent='📍 انت جنب المحطة';return}
+  // المسافة بالعربية: محفوظة لكل محطة ومكان (مقرّب لحوالي 200 م) عشان منكررش الطلب
+  var key=currentKey+'|'+(Math.round(MYPOS.lat*500)/500)+','+(Math.round(MYPOS.lng*500)/500),r=ROUTES[key];
+  if(r&&r.ok){el.textContent='🚗 '+fmtD(r.m)+' بالعربية • '+fmtT(r.s)+approx;return}
+  el.textContent='📍 '+fmtD(d)+' خط مستقيم'+(r||!navigator.onLine?'':' • بحسب الطريق...');
+  if(r||!navigator.onLine||ROUTING===key)return;
+  ROUTING=key;
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},8000);
+  fetch('https://router.project-osrm.org/route/v1/driving/'+MYPOS.lng.toFixed(6)+','+MYPOS.lat.toFixed(6)+';'+lo.toFixed(6)+','+la.toFixed(6)+'?overview=false',ctl?{signal:ctl.signal}:{})
+  .then(function(x){return x.json()}).then(function(j){
+    var rt=j&&j.code==='Ok'&&j.routes&&j.routes[0];
+    ROUTES[key]=rt?{ok:true,m:rt.distance,s:rt.duration}:{ok:false};
+  }).catch(function(){ROUTES[key]={ok:false}}).then(function(){clearTimeout(tm);if(ROUTING===key)ROUTING=null;showDist()});
 }
 function locate(){
   if(NOLOC||LOCATING||!navigator.geolocation)return;
