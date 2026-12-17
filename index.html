@@ -69,7 +69,7 @@ label input{font-size:19px;height:48px;text-align:left}
 #mapBox.drag{cursor:grabbing}
 #pickPin{position:absolute;left:50%;top:50%;width:34px;height:46px;line-height:0;margin:-46px 0 0 -17px;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 #pickDot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;border:1.5px solid #c4291c;pointer-events:none;z-index:3}
-#nearView.picking .pin,#nearView.picking .meDot,#nearView.picking #nvList,#nearView.picking #nvInfo,#nearView.picking #nvSel{display:none!important}
+#nearView.picking .pin,#nearView.picking .meDot,#nearView.picking #nvList,#nearView.picking #nvInfo,#nearView.picking #nvSel,#nearView.picking #nvAt{display:none!important}
 #pickBox .ll{direction:ltr;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;text-align:center;margin:6px 0 4px}
 #pickBox .hint{color:var(--muted);font-size:14px;text-align:center;margin-bottom:10px}
 #tiles,#marks,#mapSvg{position:absolute;inset:0}
@@ -93,6 +93,12 @@ label input{font-size:19px;height:48px;text-align:left}
 #nvAttr{position:absolute;right:4px;bottom:2px;font-size:9px;color:#333;background:rgba(255,255,255,.7);padding:0 4px;border-radius:4px;direction:ltr}
 .nvSheet{background:var(--panel);max-height:40vh;overflow:auto;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:16px 16px 0 0;margin-top:-14px;position:relative;z-index:3;box-shadow:0 -2px 10px rgba(0,0,0,.15)}
 #nvInfo{font-size:14px;color:var(--muted);margin:0 2px 8px}
+#nvAt{display:flex;gap:6px;margin:0 0 10px}
+#fixDot{position:absolute;z-index:5;transform:translate(-50%,-100%);background:#1d1d1f;color:#fff;font-weight:800;font-size:15px;padding:4px 9px;border-radius:9px;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);direction:ltr;white-space:nowrap;pointer-events:none}
+#fixDot::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:#1d1d1f}
+#fixDot.pt{background:#c4291c}#fixDot.pt::after{border-top-color:#c4291c}
+#nvAt input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:10px;background:var(--bg);color:inherit}
+#nvAt .btn{width:auto;flex:none;padding:10px 14px;margin:0;font-size:15px}
 #nvList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 #nvList li{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-radius:10px;padding:9px 12px;cursor:pointer}
 #nvList li b{direction:ltr;font-size:17px}
@@ -122,7 +128,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <body>
 <main>
 <header>
-<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v15</span></h1>
+<h1 style="direction:ltr;font-size:22px;white-space:nowrap">SubStation location <span class="ver">v16</span></h1>
 <button type="button" id="sync" title="تحديث"><i></i><span id="syncTxt"></span></button>
 </header>
 
@@ -150,6 +156,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <button type="button" class="btn alt" id="copy">نسخ الإحداثيات</button>
 <button type="button" class="btn alt" id="editBtn">تعديل الإحداثيات</button>
 </div>
+<button type="button" class="btn alt" id="nearHere">📍 المحطات القريبة منها</button>
 </div>
 </div>
 
@@ -208,6 +215,7 @@ details.badw summary{font-size:14px;color:var(--err);cursor:pointer;margin:6px 0
 <div id="pickDot" hidden></div>
 </div>
 <div class="nvSheet">
+<div id="nvAt"><input id="nvQ" type="text" placeholder="رقم محطة أو إحداثية" autocomplete="off" enterkeyhint="search"><button type="button" class="btn" id="nvGo">بحث</button><button type="button" class="btn alt" id="nvMine" hidden>موقعي</button></div>
 <div id="nvSel" hidden>
 <div class="hd"><b id="nsNum"></b><span id="nsDist"></span></div>
 <div class="stack">
@@ -689,7 +697,7 @@ var LAYERS={
   street:{url:function(z,x,y){return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},max:19,attr:'© OpenStreetMap'},
   sat:{url:function(z,x,y){return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x},max:19,attr:'Imagery © Esri'}
 };
-var NV={layer:'street',z:16,lat:24.15,lng:47.3,me:null,acc:0,watch:null,first:true,sel:null,near:[],raf:0,tiles:{},pins:{}};
+var NV={fix:null,layer:'street',z:16,lat:24.15,lng:47.3,me:null,acc:0,watch:null,first:true,sel:null,near:[],raf:0,tiles:{},pins:{}};
 try{if(localStorage.getItem('st_layer')==='sat')NV.layer='sat'}catch(e){}
 function wx(lng,z){return (lng+180)/360*256*Math.pow(2,z)}
 function wy(lat,z){var s=Math.sin(lat*Math.PI/180);return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*256*Math.pow(2,z)}
@@ -725,10 +733,11 @@ function draw(){
     $('pkLL').textContent=f7(NV.lat)+', '+f7(NV.lng);$('pkD').textContent=dm>=0.5?'بعيد '+(dm<10?dm.toFixed(1):Math.round(dm))+' م عن قراءة الـGPS':'على قراءة الـGPS بالظبط';
     return;
   }
-  if(NV.me){
-    var p=px(NV.me[0],NV.me[1]),r=NEAR_R/mpp(NV.me[0],z),ar=NV.acc/mpp(NV.me[0],z);
-    h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="rgba(0,122,255,.08)" stroke="#007aff" stroke-width="2" stroke-dasharray="6 5"/>';
-    if(ar>12)h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+ar+'" fill="rgba(0,122,255,.15)" stroke="none"/>';
+  var C=ctr();
+  if(C){
+    var p=px(C[0],C[1]),r=NEAR_R/mpp(C[0],z);
+    h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+r+'" fill="'+(NV.fix?'rgba(196,41,28,.07)':'rgba(0,122,255,.08)')+'" stroke="'+(NV.fix?'#c4291c':'#007aff')+'" stroke-width="2" stroke-dasharray="6 5"/>';
+    if(!NV.fix){var ar=NV.acc/mpp(C[0],z);if(ar>12)h+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+ar+'" fill="rgba(0,122,255,.15)" stroke="none"/>'}
   }
   svg.innerHTML=h;
   var M=$('marks'),pins=NV.pins;
@@ -742,6 +751,8 @@ function draw(){
     el.classList.toggle('dot',hit);if(!hit)placed.push(r);
   });
   var me=$('meDot');
+  var fd=$('fixDot');
+  if(NV.fix&&!NV.pick){if(!fd){fd=document.createElement('div');fd.id='fixDot';M.appendChild(fd)}fd.textContent=NV.fix.k||'📍';fd.className=NV.fix.k?'':'pt';var fq=px(NV.fix.lat,NV.fix.lng);fd.style.left=fq.x+'px';fd.style.top=fq.y+'px';fd.hidden=false}else if(fd)fd.hidden=true;
   if(NV.me){if(!me){me=document.createElement('div');me.id='meDot';me.className='meDot';M.appendChild(me)}var q=px(NV.me[0],NV.me[1]);me.style.left=q.x+'px';me.style.top=q.y+'px'}
 }
 function px(lat,lng){var B=box(),z=NV.z;return {x:B.w/2+wx(lng,z)-wx(NV.lng,z),y:B.h/2+wy(lat,z)-wy(NV.lat,z)}}
@@ -752,7 +763,8 @@ function zoomAt(nz,sx,sy){
   NV.z=nz;NV.lng=ulng(ax*f-(sx-B.w/2),nz);NV.lat=ulat(ay*f-(sy-B.h/2),nz);sched();
 }
 function panBy(dx,dy){var z=NV.z;NV.lng=ulng(wx(NV.lng,z)-dx,z);NV.lat=ulat(wy(NV.lat,z)-dy,z);sched()}
-function fitRadius(){var B=box(),m=Math.min(B.w,B.h)*0.42;NV.z=Math.max(5,Math.min(18,Math.log(156543.03392*Math.cos(NV.me[0]*Math.PI/180)*m/NEAR_R)/Math.LN2))}
+function ctr(){return NV.fix?[NV.fix.lat,NV.fix.lng]:NV.me}
+function fitRadius(){var C=ctr();if(!C)return;var B=box(),m=Math.min(B.w,B.h)*0.42;NV.z=Math.max(5,Math.min(18,Math.log(156543.03392*Math.cos(C[0]*Math.PI/180)*m/NEAR_R)/Math.LN2))}
 
 (function(){ // السحب والتكبير بالصباعين
   var box=$('mapBox'),P={},last=null,moved=0,tapT=0;
@@ -775,10 +787,10 @@ function fitRadius(){var B=box(),m=Math.min(B.w,B.h)*0.42;NV.z=Math.max(5,Math.m
 })();
 
 function findNear(){
-  if(!NV.me)return;
-  var la=NV.me[0],lo=NV.me[1],dLa=0.03,dLo=0.03/Math.cos(la*Math.PI/180),all=[],best=null;
+  var C=ctr();if(!C)return;
+  var la=C[0],lo=C[1],dLa=0.03,dLo=0.03/Math.cos(la*Math.PI/180),all=[],best=null;
   allKeys().forEach(function(k){
-    var r=get(k);if(!r)return;var a=+r.lat,b=+r.lng;
+    if(NV.fix&&k===NV.fix.k)return;var r=get(k);if(!r)return;var a=+r.lat,b=+r.lng;
     if(Math.abs(a-la)>dLa||Math.abs(b-lo)>dLo){ // بعيدة: احسبها بس لو لسه مفيش أقرب
       if(!best||Math.abs(a-la)+Math.abs(b-lo)<best.q)best={k:k,q:Math.abs(a-la)+Math.abs(b-lo),lat:a,lng:b};return}
     all.push({k:k,lat:a,lng:b,d:km(la,lo,a,b)*1000});
@@ -798,8 +810,9 @@ function findNear(){
   Object.keys(NV.pins).forEach(function(k){if(!want[k]){NV.pins[k].el.remove();delete NV.pins[k]}});
   // القايمة
   var info=$('nvInfo'),ul=$('nvList');ul.innerHTML='';
-  if(NV.near.length)info.textContent=NV.near.length+' محطة في حدود 500 متر'+(NV.acc>30?' • دقة موقعك حوالي '+Math.round(NV.acc)+' م':'');
-  else info.textContent=NV.nearest?'مفيش محطات في حدود 500 متر. أقرب محطة على بعد '+fmtD(NV.nearest.d)+'.':'مفيش محطات قريبة.';
+  var at=NV.fix?' حول '+NV.fix.label:'';
+  if(NV.near.length)info.textContent=NV.near.length+' محطة في حدود 500 متر'+at+(!NV.fix&&NV.acc>30?' • دقة موقعك حوالي '+Math.round(NV.acc)+' م':'');
+  else info.textContent=NV.nearest?'مفيش محطات في حدود 500 متر'+at+'. أقرب محطة على بعد '+fmtD(NV.nearest.d)+'.':'مفيش محطات قريبة.';
   show.forEach(function(it){
     var li=document.createElement('li');li.setAttribute('data-k',it.k);if(NV.sel===it.k)li.className='sel';
     var b=document.createElement('b');b.textContent=it.k;var s=document.createElement('span');s.textContent=fmtD(it.d);
@@ -814,25 +827,26 @@ function selNear(k,center){
   Object.keys(NV.pins).forEach(function(x){NV.pins[x].el.classList.toggle('sel',x===k)});
   Array.prototype.forEach.call($('nvList').children,function(li){li.className=li.getAttribute('data-k')===k?'sel':''});
   var apple='https://maps.apple.com/?ll='+f7(it.lat)+','+f7(it.lng)+'&q='+encodeURIComponent('محطة '+k),google='https://www.google.com/maps/search/?api=1&query='+f7(it.lat)+','+f7(it.lng);
-  $('nsNum').textContent=k;$('nsDist').textContent='على بعد '+fmtD(it.d);
+  $('nsNum').textContent=k;$('nsDist').textContent='على بعد '+fmtD(it.d)+(NV.fix?' من '+NV.fix.label:'');
   $('nsMain').href=IOS?apple:google;$('nsMain').textContent=IOS?'فتح في خرائط آبل':'فتح في خرائط جوجل';
   $('nsOther').href=IOS?google:apple;$('nsOther').textContent=IOS?'خرائط جوجل':'خرائط آبل';
   $('nvSel').hidden=false;
   if(center){NV.lat=it.lat;NV.lng=it.lng;sched()}
 }
-function openNear(){
+function openNear(fx){
   $('nearView').hidden=false;document.body.style.overflow='hidden';
   $('nvLayer').textContent=NV.layer==='sat'?'خريطة':'قمر صناعي';
-  NV.first=true;$('nvInfo').textContent='بحدد موقعك...';$('nvList').innerHTML='';
-  if(NV.me){NV.lat=NV.me[0];NV.lng=NV.me[1];fitRadius();findNear()}
-  sched();
-  if(!navigator.geolocation){$('nvInfo').textContent='الجهاز مش بيدعم تحديد الموقع.';return}
+  NV.first=true;$('nvList').innerHTML='';
+  setFix(fx&&fx.lat!=null?fx:null);
+  if(!navigator.geolocation){if(!NV.fix)$('nvInfo').textContent='الجهاز مش بيدعم تحديد الموقع.';return}
   NV.watch=navigator.geolocation.watchPosition(function(p){
     var moved=!NV.me||km(NV.me[0],NV.me[1],p.coords.latitude,p.coords.longitude)>0.015;
     NV.me=[p.coords.latitude,p.coords.longitude];NV.acc=p.coords.accuracy;setMyPos(NV.me[0],NV.me[1],NV.acc);
+    if(NV.fix){sched();return}
     if(NV.first){NV.first=false;NV.lat=NV.me[0];NV.lng=NV.me[1];fitRadius()}
     if(moved||!NV.near)findNear();else sched();
   },function(e){
+    if(NV.fix)return;
     $('nvInfo').textContent=e.code===1?'لازم تسمح للتطبيق باستخدام الموقع من إعدادات المتصفح أو الموبايل.':'معرفتش أحدد موقعك. جرّب في مكان مفتوح.';
   },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 }
@@ -870,7 +884,27 @@ function closeNear(){
   if(NV.watch!=null){navigator.geolocation.clearWatch(NV.watch);NV.watch=null}
   $('nearView').hidden=true;document.body.style.overflow='';
 }
-$('nearBtn').addEventListener('click',openNear);
+$('nearBtn').addEventListener('click',function(){openNear()});
+// ===== المحطات القريبة من محطة أو إحداثية =====
+function setFix(fx){
+  NV.fix=fx;NV.sel=null;$('nvSel').hidden=true;$('nvMine').hidden=!fx;$('nvQ').value=fx?fx.q:'';
+  var C=ctr();
+  if(C){NV.lat=C[0];NV.lng=C[1];fitRadius();findNear()}
+  else{$('nvInfo').textContent='بحدد موقعك...';$('nvList').innerHTML='';NV.order=[];Object.keys(NV.pins).forEach(function(k){NV.pins[k].el.remove();delete NV.pins[k]});NV.first=true}
+  sched();
+}
+function nvGo(){
+  var v=$('nvQ').value.trim();if(!v)return;
+  var ll=parseLL(v);
+  if(ll&&Math.abs(ll[0])<=90&&Math.abs(ll[1])<=180){setFix({lat:ll[0],lng:ll[1],label:'الإحداثية',q:f7(ll[0])+', '+f7(ll[1])});return}
+  var k=norm(v),r=k&&get(k);
+  if(r){setFix({lat:+r.lat,lng:+r.lng,k:k,label:'المحطة '+k,q:k});return}
+  $('nvInfo').textContent=k?'مفيش محطة بالرقم '+k+'.':'اكتب رقم محطة، أو إحداثية بالشكل ده: 24.165796, 47.228382';
+}
+$('nvGo').addEventListener('click',function(){$('nvQ').blur();nvGo()});
+$('nvQ').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();this.blur();nvGo()}});
+$('nvMine').addEventListener('click',function(){setFix(null)});
+$('nearHere').addEventListener('click',function(){if(current)openNear({lat:+current.lat,lng:+current.lng,k:currentKey,label:'المحطة '+currentKey,q:currentKey})});
 $('nvClose').addEventListener('click',closeNear);
 $('nvMe').addEventListener('click',function(){if(NV.pick){NV.lat=NV.pick.lat0;NV.lng=NV.pick.lng0;sched();return}if(NV.me){NV.lat=NV.me[0];NV.lng=NV.me[1];fitRadius();sched()}});
 $('nvIn').addEventListener('click',function(){zoomAt(NV.z+1)});
